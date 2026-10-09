@@ -70,6 +70,8 @@ Everything runs on this laptop. No audio or text leaves the machine.
 | Swedish, default | `KBLab/kb-whisper-large` (default branch = `standard` style) | 3.1 GB | Word error rate 5.4 / 4.1 / 5.2 on FLEURS / Common Voice / NST, vs 7.8 / 9.5 / 11.3 for OpenAI Whisper large-v3 |
 | Swedish, when GPU memory is short | `KBLab/kb-whisper-medium` | 1.5 GB | 6.6 / 5.4 / 5.8, still better than OpenAI's largest model |
 | Swedish, `--style strict` | `KBLab/kb-whisper-large` (revision `strict`) | 3.1 GB, on first use | Closest to verbatim |
+
+*Implementation note:* KBLab's `strict` tag only has the strict weights as `model.safetensors`; its CTranslate2 `model.bin` is a copy of the standard one (for large and medium). So the strict style is **opt-in**: the `strict` install extra plus `pytranscribe models download kb-large-strict` convert the strict weights locally into `%LOCALAPPDATA%\pytranscribe\models\kb-large-strict` (the downloaded originals are deleted afterwards), and `pytranscribe models remove` deletes it again. Without it, `--style strict` fails at once with `model_missing`. There is no medium strict model: on a GPU without enough free memory, strict runs on the CPU. On a real lecture, strict gave ~2 % more words (spoken words like "ju") at the same accuracy.
 | English, and language detection | Whisper `large-v3-turbo` (faster-whisper alias for `mobiuslabsgmbh/faster-whisper-large-v3-turbo`) | 1.6 GB | Strong English, small and fast |
 | Speaker labels (optional) | `pyannote/speaker-diarization-community-1` | < 0.1 GB | Free (CC-BY-4.0); offline after a one-time gated download |
 

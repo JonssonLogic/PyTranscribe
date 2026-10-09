@@ -134,19 +134,22 @@ class TestChooseModel:
 
 class TestFallbacks:
     def test_out_of_memory_chain(self) -> None:
-        large = choose_model("sv", "strict", "auto", "auto", GPU)
+        large = choose_model("sv", "standard", "auto", "auto", GPU)
         medium = fallback_after_oom(large)
-        assert medium is not None and (medium.spec.key, medium.device) == (
-            "kb-medium-strict",
-            "cuda",
-        )
+        assert medium is not None and (medium.spec.key, medium.device) == ("kb-medium", "cuda")
         cpu = fallback_after_oom(medium)
         assert cpu is not None and (cpu.spec.key, cpu.device, cpu.compute_type) == (
-            "kb-medium-strict",
+            "kb-medium",
             "cpu",
             "int8",
         )
         assert fallback_after_oom(cpu) is None
+
+    def test_strict_falls_back_to_the_cpu(self) -> None:
+        strict = choose_model("sv", "strict", "auto", "auto", GPU)
+        cpu = fallback_after_oom(strict)
+        assert cpu is not None and (cpu.spec.key, cpu.device) == ("kb-large-strict", "cpu")
+        assert cpu_fallback(strict, "auto").spec.key == "kb-large-strict"
 
     def test_gpu_failure_goes_to_the_cpu(self) -> None:
         large = choose_model("sv", "standard", "auto", "auto", GPU)
@@ -156,6 +159,25 @@ class TestFallbacks:
     def test_catalog_keys_match(self) -> None:
         assert all(key == spec.key for key, spec in CATALOG.items())
         # Standard style lives on the default branch; the "standard" tag has no CTranslate2 weights.
+        assert CATALOG["kb-large"].revision is None and not CATALOG["kb-large"].convert
+        # The strict tag's CTranslate2 file is the standard one: strict is converted locally.
         assert (
-            CATALOG["kb-large"].revision is None and CATALOG["kb-large-strict"].revision == "strict"
+            CATALOG["kb-large-strict"].revision == "strict" and CATALOG["kb-large-strict"].convert
         )
+        assert "kb-medium-strict" not in CATALOG
+
+
+class TestStrictStyle:
+    def test_strict_uses_the_large_strict_model(self) -> None:
+        choice = choose_model("sv", "strict", "auto", "auto", GPU)
+        assert (choice.spec.key, choice.device, choice.beam_size) == ("kb-large-strict", "cuda", 5)
+
+    def test_strict_on_a_short_gpu_runs_on_the_cpu(self) -> None:
+        choice = choose_model("sv", "strict", "auto", "auto", SMALL_GPU)
+        assert (choice.spec.key, choice.device) == ("kb-large-strict", "cpu")
+
+    def test_strict_fast_is_greedy(self) -> None:
+        assert choose_model("sv", "strict", "fast", "auto", GPU).beam_size == 1
+
+    def test_strict_does_not_affect_english(self) -> None:
+        assert choose_model("en", "strict", "auto", "auto", GPU).spec.key == "turbo"

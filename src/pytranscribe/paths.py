@@ -51,6 +51,11 @@ def work_root() -> Path:
     return _subdir("work")
 
 
+def models_dir() -> Path:
+    """Folder for models converted locally (opt-in models without a ready-made file)."""
+    return _subdir("models")
+
+
 def runner_lock_path() -> Path:
     """Lock file that lets only one job use the GPU at a time."""
     return app_home() / "runner.lock"

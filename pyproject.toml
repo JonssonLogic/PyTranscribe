@@ -33,6 +33,9 @@ dependencies = [
 [project.optional-dependencies]
 # Speaker labels (`--speakers`). On Windows, PyPI's torch wheels are CPU-only, which is intended.
 speakers = ["pyannote.audio>=4.0.7,<5"]
+# Verbatim Swedish (`--style strict`): converting KBLab's strict weights to CTranslate2 at
+# `pytranscribe models download kb-large-strict`. Only needed for that one-time conversion.
+strict = ["transformers>=4.45", "torch>=2.4"]
 
 [project.scripts]
 pytranscribe = "pytranscribe.cli.main:main"

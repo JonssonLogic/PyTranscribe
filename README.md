@@ -54,7 +54,7 @@ pytranscribe transcribe C:\Kurser\Statistik --recursive            # a whole fol
 pytranscribe transcribe talk.m4a --language en                     # skip language detection
 pytranscribe transcribe lecture.mp4 --terms "ANOVA, p-värde, Bayes"   # domain terms
 pytranscribe transcribe seminar.mp4 --speakers --num-speakers 3    # who said what
-pytranscribe transcribe interview.wav --style strict               # verbatim Swedish
+pytranscribe transcribe interview.wav --style strict               # verbatim Swedish (opt-in, see below)
 pytranscribe probe lecture.mp4       # duration and estimated time, without transcribing
 pytranscribe status                  # recent jobs
 ```
@@ -114,6 +114,23 @@ is free but gated:
 
 Speaker labelling runs on the CPU and adds a few minutes per hour of audio.
 
+## Verbatim Swedish (opt-in)
+
+The default Swedish style is clean and faithful. KB-Whisper also has a *strict* (verbatim) style
+that keeps spoken words such as "ju", repetitions and false starts: useful for interviews or exact
+quotes. KBLab publishes it only in PyTorch format, so PyTranscribe converts it once, locally:
+
+```powershell
+uv tool install --editable ".[speakers,strict]" --force   # adds the conversion packages
+pytranscribe models download kb-large-strict             # ~3 GB download, converted once
+pytranscribe transcribe interview.wav --style strict
+pytranscribe models remove kb-large-strict               # frees the ~3 GB again
+```
+
+The downloaded originals are deleted after the conversion, so about 3 GB stays on disk. On a
+71-minute lecture, strict kept about 2 % more words (mostly spoken words like "ju") at the same
+accuracy as the standard style (see [benchmarks](docs/benchmarks.md)).
+
 ## Offline use
 
 PyTranscribe never sends recordings or transcripts anywhere, and transcribing makes no network
@@ -134,6 +151,7 @@ requests at all:
 git pull                                               # editable install: code updates apply directly
 uv tool install --editable ".[speakers]" --force       # only needed when dependencies changed
 pytranscribe install-skill                             # refresh the agent skill
+pytranscribe models remove NAME                        # delete a model you no longer need
 uv tool uninstall pytranscribe                         # remove the command
 ```
 

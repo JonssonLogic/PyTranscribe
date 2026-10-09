@@ -18,6 +18,7 @@ from pytranscribe.engine.base import (
 from pytranscribe.errors import EnvironmentProblem
 from pytranscribe.gpu import setup_cuda_dll_paths
 from pytranscribe.model_catalog import ModelChoice
+from pytranscribe.model_store import install_hint, local_model_dir
 from pytranscribe.transcript import Segment, Word
 
 
@@ -43,15 +44,26 @@ class FasterWhisperEngine:
         from faster_whisper import BatchedInferencePipeline, WhisperModel
 
         self.choice = choice
+        source, revision = choice.spec.repo_id, choice.spec.revision
+        if choice.spec.convert:
+            # Opt-in models are converted locally (see pytranscribe.model_store).
+            folder = local_model_dir(choice.spec)
+            if not (folder / "model.bin").is_file():
+                raise EnvironmentProblem(
+                    "model_missing",
+                    f"Model {choice.spec.key} is not installed.",
+                    hint=install_hint(choice.spec),
+                )
+            source, revision = str(folder), None
         kwargs: dict[str, Any] = {
             "device": choice.device,
             "compute_type": choice.compute_type,
             "cpu_threads": cpu_threads() if choice.device == "cpu" else 0,
-            "revision": choice.spec.revision,
+            "revision": revision,
         }
         try:
-            # Local cache only: transcription never downloads (see pytranscribe.offline).
-            self._model = WhisperModel(choice.spec.repo_id, local_files_only=True, **kwargs)
+            # Local files only: transcription never downloads (see pytranscribe.offline).
+            self._model = WhisperModel(source, local_files_only=True, **kwargs)
         except RuntimeError as error:
             if is_out_of_memory(error):
                 raise GpuOutOfMemory(str(error)) from error
@@ -63,7 +75,7 @@ class FasterWhisperEngine:
                 raise EnvironmentProblem(
                     "model_missing",
                     f"Model {choice.spec.key} ({choice.spec.repo_id}) is not downloaded.",
-                    hint=f"Run `pytranscribe models download {choice.spec.key}` once, while online.",
+                    hint=install_hint(choice.spec),
                 ) from error
             raise
         self._batched = BatchedInferencePipeline(self._model) if choice.batch_size > 1 else None

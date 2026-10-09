@@ -92,7 +92,7 @@ flagged_passages: 2
 | `--language sv\|en` | Skip detection when you know the language. |
 | `--terms "a, b"` / `--glossary FILE` | Domain terms and names (see below). |
 | `--speakers`, `--num-speakers N` | Label who speaks (`**Speaker 1:**`). |
-| `--style strict` | Swedish verbatim style (keeps hesitations); default is clean `standard`. |
+| `--style strict` | Swedish verbatim style (keeps spoken words such as "ju" and repetitions); default is clean `standard`. Opt-in: if it fails with `model_missing`, pass the hint on to the user. |
 | `--quality best\|fast` | `best`: always KB-Whisper large (slow if it must run on the CPU). `fast`: medium, batched; about 3x faster, slightly less accurate. Default `auto` picks large when GPU memory allows. |
 | `--force` | Transcribe again although an up-to-date transcript exists. |
 | `--recursive`, `--out DIR` | Process folders; write transcripts elsewhere. |

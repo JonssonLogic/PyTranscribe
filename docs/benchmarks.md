@@ -88,3 +88,26 @@ Reference: turbo on the GPU, beam 5, sequential.
 Measured end to end (including loading, language detection and writing): a 6-minute Swedish
 chapter took 70 s with large and 57 s with medium; a 13-minute English story took 52 s on the
 GPU and 5 min 16 s on the CPU.
+
+## A real lecture: glossary and strict style
+
+A 71-minute Swedish engineering lecture (a private recording, not in the repository),
+transcribed with KB-Whisper large on the GPU in about 8 minutes, with no passages flagged.
+The lecturer's verdict: the overall meaning is right; some words and expressions are wrong
+(for example "en lätt hämnd" for "ju lätt hänt"), mostly technical terms.
+
+**Glossary.** A 22-term course glossary (`pytranscribe-glossary.txt`) fixed terms the model
+heard as other words ("radiellt": 0 → 6 right, 4 → 1 wrong), but barely moved words it had
+firmly learned another way ("lägesriktighet": 9 → 7 wrong). Worth using, not a cure-all.
+
+**Strict style** (opt-in, both runs with the same glossary):
+
+| | standard | strict |
+|---|---|---|
+| Words | 8,666 | 8,819 (+1.8 %) |
+| "ju" / "liksom" | 157 / 5 | 171 / 8 |
+| Six technical terms, right / wrong | 30 / 20 | 28 / 19 |
+| Identical words | | 96 % |
+| Time | 8 min 11 s | 8 min 20 s |
+
+Strict keeps more spoken words and repetitions at about the same accuracy, so it stays opt-in.

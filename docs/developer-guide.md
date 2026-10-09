@@ -109,7 +109,7 @@ Pure logic (no I/O, no models) lives in small modules that are easy to test: `un
 | `progress.py` | Progress lines, percentages weighted by duration, ETA. |
 | `estimate.py` | Processing-speed history and estimates. |
 | `doctor.py` | Environment checks. |
-| `model_store.py` | Model download and cache status. |
+| `model_store.py` | Model download, local conversion of opt-in models, removal, cache status. |
 | `skill.py` + `skill/` | The packaged Agent Skill and its installer. |
 | `transcript.py` | Data model: `Segment`, `Word`, `Paragraph`, `Transcript`, ... |
 | `request.py` | `TranscribeRequest`: validated options of one `transcribe` command. |
@@ -198,6 +198,13 @@ Models live in `model_catalog.CATALOG`. A Whisper-family model needs CTranslate2
 `https://huggingface.co/api/models/<repo>/tree/<revision>`.
 Measure its GPU memory with `scripts/benchmark.py` and set `vram_gb`. If it should be chosen
 automatically, extend `choose_model` and its tests in `tests/unit/test_language_and_models.py`.
+
+If a model has no usable CTranslate2 file on the Hub, set `convert=True` (as for
+`kb-large-strict`, whose `strict` tag reuses the standard `model.bin`). `models download` then
+fetches the transformers weights, converts them into `<app home>/models/<key>` with CTranslate2's
+`TransformersConverter` (needs the `strict` extra) and deletes the downloaded originals; the
+engine loads the local folder. Such models are opt-in: `transcribe` checks them up front with
+`model_store.require_installed`, and `models remove` deletes them.
 
 ### Add a language
 

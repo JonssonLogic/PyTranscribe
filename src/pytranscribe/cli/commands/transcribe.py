@@ -6,12 +6,13 @@ import argparse
 import sys
 from pathlib import Path
 
-from pytranscribe import config, speakers
+from pytranscribe import config, model_store, speakers
 from pytranscribe.cli.commands import CommandSpec
 from pytranscribe.cli.parser import non_negative_float, positive_int
 from pytranscribe.cli.receipts import Outcome, job_outcome
 from pytranscribe.errors import UsageError
 from pytranscribe.jobs import JobStore, run_job, start_background, wait_for_job
+from pytranscribe.model_catalog import CATALOG
 from pytranscribe.paths import discover_inputs, work_root
 from pytranscribe.request import (
     DEVICE_CHOICES,
@@ -65,7 +66,9 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
         "--style",
         choices=STYLE_CHOICES,
         default="standard",
-        help="Swedish style: standard (clean, faithful) or strict (verbatim, keeps hesitations) (default: standard).",
+        help="Swedish style: standard (clean, faithful) or strict (verbatim: keeps spoken words "
+        "such as 'ju' and repetitions; opt-in, see `pytranscribe models --help`) "
+        "(default: standard).",
     )
     parser.add_argument(
         "--quality",
@@ -177,6 +180,8 @@ def run(args: argparse.Namespace) -> Outcome:
         )
     if request.speakers:
         speakers.check_ready()  # fail now, not after a long transcription
+    if request.style == "strict" and request.language != "en":
+        model_store.require_installed(CATALOG["kb-large-strict"])  # opt-in model
 
     store = JobStore()
     store.prune()

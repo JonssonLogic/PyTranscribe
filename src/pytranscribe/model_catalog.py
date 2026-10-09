@@ -25,6 +25,9 @@ class ModelSpec:
         download_gb: Approximate download size.
         vram_gb: Free GPU memory needed to run it with ``int8_float16`` (benchmarked).
         description: One line for ``models list``.
+        convert: The Hub has no usable CTranslate2 file for this revision, so
+            ``models download`` converts the original (transformers) weights locally into
+            ``<app home>/models/<key>`` (needs the ``strict`` extra). Such models are opt-in.
     """
 
     key: str
@@ -35,6 +38,7 @@ class ModelSpec:
     download_gb: float
     vram_gb: float
     description: str
+    convert: bool = False
 
 
 CATALOG: dict[str, ModelSpec] = {
@@ -55,12 +59,16 @@ CATALOG: dict[str, ModelSpec] = {
         ModelSpec(
             key="kb-large-strict",
             repo_id="KBLab/kb-whisper-large",
+            # KBLab's "strict" tag only has the strict weights as model.safetensors; its
+            # CTranslate2 model.bin is a copy of the standard one. So the strict weights are
+            # converted locally, and the style is opt-in (``--style strict``).
             revision="strict",
             kind="whisper",
             languages=("sv",),
-            download_gb=3.1,
-            vram_gb=2.5,  # measured peak 2.27 GB + margin
-            description="KB-Whisper large, Swedish, 'strict' (verbatim) style",
+            download_gb=3.2,
+            vram_gb=2.5,  # same architecture as kb-large
+            description="KB-Whisper large, Swedish, 'strict' (verbatim) style; opt-in, converted locally",
+            convert=True,
         ),
         ModelSpec(
             key="kb-medium",
@@ -71,16 +79,6 @@ CATALOG: dict[str, ModelSpec] = {
             download_gb=1.5,
             vram_gb=1.5,  # measured peak 1.25-1.27 GB + margin
             description="KB-Whisper medium, Swedish, used when GPU memory is short",
-        ),
-        ModelSpec(
-            key="kb-medium-strict",
-            repo_id="KBLab/kb-whisper-medium",
-            revision="strict",
-            kind="whisper",
-            languages=("sv",),
-            download_gb=1.5,
-            vram_gb=1.5,  # measured peak 1.25-1.27 GB + margin
-            description="KB-Whisper medium, Swedish, 'strict' style",
         ),
         ModelSpec(
             key="turbo",
@@ -177,8 +175,15 @@ def choose_model(
         beam = 1 if quality == "fast" else 5
         return _place(CATALOG["turbo"], use_gpu_if_fits, info, beam, "English uses Whisper turbo")
 
-    suffix = "-strict" if style == "strict" else ""
-    large, medium = CATALOG["kb-large" + suffix], CATALOG["kb-medium" + suffix]
+    if style == "strict":
+        # Opt-in verbatim style: there is one strict model; on a short GPU it runs on the CPU.
+        beam = 1 if quality == "fast" else 5
+        strict = CATALOG["kb-large-strict"]
+        return _place(
+            strict, use_gpu_if_fits, info, beam, "--style strict uses KB-Whisper large (strict)"
+        )
+
+    large, medium = CATALOG["kb-large"], CATALOG["kb-medium"]
 
     if quality == "fast":
         if use_gpu_if_fits and _has_free(info, _FAST_GPU_VRAM_GB):
@@ -199,13 +204,15 @@ def choose_model(
 def fallback_after_oom(choice: ModelChoice) -> ModelChoice | None:
     """The next smaller option after the GPU ran out of memory, or None if there is none.
 
-    Large falls back to medium on the GPU; anything else on the GPU falls back to the CPU.
+    KB-Whisper large falls back to medium on the GPU; anything else on the GPU (including the
+    strict model, which has no smaller version) falls back to the CPU.
     """
     if choice.device != "cuda":
         return None
-    if choice.spec.key.startswith("kb-large"):
-        medium = CATALOG[choice.spec.key.replace("kb-large", "kb-medium")]
-        return replace(choice, spec=medium, reason="GPU out of memory; switched to medium")
+    if choice.spec.key == "kb-large":
+        return replace(
+            choice, spec=CATALOG["kb-medium"], reason="GPU out of memory; switched to medium"
+        )
     return replace(
         choice,
         device="cpu",
@@ -219,11 +226,11 @@ def cpu_fallback(choice: ModelChoice, quality: str) -> ModelChoice:
     """The CPU alternative when the GPU cannot be used at all (driver or library trouble).
 
     KB-Whisper large is too slow on a laptop CPU, so it becomes medium unless
-    ``--quality best`` was asked for.
+    ``--quality best`` was asked for. The strict model stays (it has no smaller version).
     """
     spec = choice.spec
-    if spec.key.startswith("kb-large") and quality != "best":
-        spec = CATALOG[spec.key.replace("kb-large", "kb-medium")]
+    if spec.key == "kb-large" and quality != "best":
+        spec = CATALOG["kb-medium"]
     return ModelChoice(
         spec, "cpu", "int8", choice.beam_size, _CPU_BATCH_SIZE, "GPU unusable; running on the CPU"
     )
