@@ -1,9 +1,10 @@
 """Speaker diarization with pyannote ``speaker-diarization-community-1``.
 
-The model is gated on Hugging Face: accept its conditions once at
-https://huggingface.co/pyannote/speaker-diarization-community-1 and provide a token
-(``HF_TOKEN`` or ``hf auth login``). After the first download it is loaded from the local
-cache, so later runs work offline.
+The model is free but gated on Hugging Face. It is downloaded once with
+``pytranscribe models download speakers``, which needs an account that has accepted the
+model's conditions (see :data:`SETUP_HINT`). This module only ever loads it from the local
+cache, and pyannote's telemetry is switched off (see :mod:`pytranscribe.offline`), so speaker
+labelling makes no network requests.
 
 Audio is passed in memory (``{"waveform", "sample_rate"}``), which avoids pyannote's file
 decoding (torchcodec needs FFmpeg DLLs on Windows). The pipeline runs on the CPU by default
@@ -12,7 +13,6 @@ to leave the GPU to the transcription models; PyTorch on Windows is CPU-only any
 
 from __future__ import annotations
 
-import logging
 from typing import Any
 
 import numpy as np
@@ -20,13 +20,17 @@ import numpy as np
 from pytranscribe import config
 from pytranscribe.errors import EnvironmentProblem
 from pytranscribe.model_catalog import CATALOG
-from pytranscribe.model_store import hf_token, model_status
+from pytranscribe.model_store import model_status
 from pytranscribe.speakers.assign import Turn
-
-log = logging.getLogger(__name__)
 
 MODEL = CATALOG["speakers"]
 MODEL_PAGE = f"https://huggingface.co/{MODEL.repo_id}"
+#: How to get the model: the one step that needs the internet and a (free) account.
+SETUP_HINT = (
+    f"One-time setup (the only online step): accept the conditions at {MODEL_PAGE}, run "
+    "`uvx --from huggingface-hub hf auth login`, then `pytranscribe models download speakers`. "
+    "After that, speaker labels work offline and the login is no longer needed."
+)
 
 
 def local_model_dir() -> str | None:
@@ -42,34 +46,25 @@ class PyannoteDiarizer:
         from pyannote.audio import Pipeline
 
         source = local_model_dir()
-        token = hf_token()
-        if source is None and token is None:
+        if source is None:  # never downloaded here: see pytranscribe.offline
             raise EnvironmentProblem(
-                "speakers_token_missing",
-                "The speaker-labelling model is not downloaded and no Hugging Face token is set.",
-                hint=(
-                    f"Accept the conditions at {MODEL_PAGE}, create a read token at "
-                    "https://huggingface.co/settings/tokens, then run `uvx --from huggingface-hub hf auth login` "
-                    "(or set HF_TOKEN) and `pytranscribe models download speakers`."
-                ),
+                "speakers_model_missing",
+                "The speaker-labelling model is not downloaded.",
+                hint=SETUP_HINT,
             )
         try:
-            if source is not None:
-                pipeline = Pipeline.from_pretrained(source)
-            else:
-                log.info("Downloading %s (first use only)", MODEL.repo_id)
-                pipeline = Pipeline.from_pretrained(MODEL.repo_id, token=token)
+            pipeline = Pipeline.from_pretrained(source)  # local folder: no network
         except Exception as error:
             raise EnvironmentProblem(
                 "speakers_model_unavailable",
-                f"Could not load the speaker-labelling model: {error}",
-                hint=f"Make sure you accepted the conditions at {MODEL_PAGE} with the account of your token.",
+                f"Could not load the speaker-labelling model from {source}: {error}",
+                hint="Download it again: `pytranscribe models download speakers`.",
             ) from error
-        if pipeline is None:  # pyannote returns None when access to the gated model is denied
+        if pipeline is None:
             raise EnvironmentProblem(
                 "speakers_model_unavailable",
-                "Access to the speaker-labelling model was denied.",
-                hint=f"Accept the conditions at {MODEL_PAGE} with the account of your token.",
+                f"The speaker-labelling model in {source} could not be loaded.",
+                hint="Download it again: `pytranscribe models download speakers`.",
             )
         if device == "cuda":
             import torch

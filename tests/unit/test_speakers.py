@@ -54,24 +54,24 @@ def test_no_turns_leaves_speakers_empty() -> None:
 
 
 class TestCheckReady:
-    def test_missing_token_and_model(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setattr("pytranscribe.model_store.hf_token", lambda: None)
+    def test_model_must_be_downloaded(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr("pytranscribe.model_store.hf_token", lambda: "a token is not enough")
         monkeypatch.setattr(
             "pytranscribe.model_store.model_status",
             lambda spec: ModelStatus(spec, downloaded=False),
         )
         with pytest.raises(EnvironmentProblem) as error:
             check_ready()
-        assert error.value.code == "speakers_token_missing"
-        assert "hf auth login" in (error.value.hint or "")
+        assert error.value.code == "speakers_model_missing"
+        hint = error.value.hint or ""
+        assert "hf auth login" in hint and "pytranscribe models download speakers" in hint
 
-    def test_token_is_enough(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setattr("pytranscribe.model_store.hf_token", lambda: "hf_token")
+    def test_downloaded_model_is_enough(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr("pytranscribe.model_store.hf_token", lambda: None)
         monkeypatch.setattr(
-            "pytranscribe.model_store.model_status",
-            lambda spec: ModelStatus(spec, downloaded=False),
+            "pytranscribe.model_store.model_status", lambda spec: ModelStatus(spec, downloaded=True)
         )
-        check_ready()  # does not raise
+        check_ready()  # no login needed once the model is on disk
 
     def test_cli_fails_before_creating_a_job(
         self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path
@@ -80,11 +80,11 @@ class TestCheckReady:
         from tests.fakes import write_wav
 
         def not_ready() -> None:
-            raise EnvironmentProblem("speakers_token_missing", "no token", "set one up")
+            raise EnvironmentProblem("speakers_model_missing", "not downloaded", "download it")
 
         monkeypatch.setattr("pytranscribe.speakers.check_ready", not_ready)
         recording = write_wav(tmp_path / "a.wav", 2.0)
         assert main(["transcribe", str(recording), "--speakers"]) == 3
         receipt = json.loads(capsys.readouterr().out)
-        assert receipt["error"]["code"] == "speakers_token_missing"
+        assert receipt["error"]["code"] == "speakers_model_missing"
         assert "job" not in receipt

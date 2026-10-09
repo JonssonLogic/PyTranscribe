@@ -5,7 +5,8 @@ description: Transcribe audio and video recordings (lectures, seminars, intervie
 
 # PyTranscribe
 
-`pytranscribe` turns recordings into Markdown transcripts on this machine; nothing is uploaded.
+`pytranscribe` turns recordings into Markdown transcripts on this machine, fully offline:
+nothing is uploaded and transcribing makes no network requests.
 Swedish is transcribed with KB-Whisper (National Library of Sweden), English with Whisper
 large-v3-turbo. The language is detected per recording.
 

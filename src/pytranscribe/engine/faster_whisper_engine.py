@@ -3,13 +3,11 @@
 from __future__ import annotations
 
 import gc
-import logging
 import os
 from typing import Any
 
 import numpy as np
 
-from pytranscribe import config
 from pytranscribe.engine.base import (
     DecodeOptions,
     GpuFailure,
@@ -22,8 +20,6 @@ from pytranscribe.gpu import setup_cuda_dll_paths
 from pytranscribe.model_catalog import ModelChoice
 from pytranscribe.transcript import Segment, Word
 
-log = logging.getLogger(__name__)
-
 
 def cpu_threads() -> int:
     """Threads for CPU decoding: the physical cores (half the logical ones)."""
@@ -33,13 +29,13 @@ def cpu_threads() -> int:
 class FasterWhisperEngine:
     """A Whisper-family model loaded with faster-whisper.
 
-    The model is taken from the Hugging Face cache; on first use it is downloaded (unless
-    ``PYTRANSCRIBE_OFFLINE=1``).
+    The model is read from the local Hugging Face cache only; it is never downloaded here
+    (``pytranscribe models download`` does that).
 
     Raises:
         GpuOutOfMemory: Not enough GPU memory to load the model.
         GpuFailure: The GPU could not be used for another reason.
-        EnvironmentProblem: The model is missing and downloads are disabled.
+        EnvironmentProblem: The model is not downloaded (``model_missing``).
     """
 
     def __init__(self, choice: ModelChoice) -> None:
@@ -54,28 +50,21 @@ class FasterWhisperEngine:
             "revision": choice.spec.revision,
         }
         try:
-            try:
-                self._model = WhisperModel(choice.spec.repo_id, local_files_only=True, **kwargs)
-            except Exception as error:
-                if not is_missing_model(error):
-                    raise
-                if config.offline_mode():
-                    raise EnvironmentProblem(
-                        "model_missing",
-                        f"Model {choice.spec.key} ({choice.spec.repo_id}) is not downloaded.",
-                        hint=f"Run `pytranscribe models download {choice.spec.key}` while online.",
-                    ) from error
-                log.info(
-                    "Downloading %s (about %.1f GB, first use only)",
-                    choice.spec.repo_id,
-                    choice.spec.download_gb,
-                )
-                self._model = WhisperModel(choice.spec.repo_id, local_files_only=False, **kwargs)
+            # Local cache only: transcription never downloads (see pytranscribe.offline).
+            self._model = WhisperModel(choice.spec.repo_id, local_files_only=True, **kwargs)
         except RuntimeError as error:
             if is_out_of_memory(error):
                 raise GpuOutOfMemory(str(error)) from error
             if choice.device == "cuda":
                 raise GpuFailure(str(error)) from error
+            raise
+        except Exception as error:
+            if is_missing_model(error):
+                raise EnvironmentProblem(
+                    "model_missing",
+                    f"Model {choice.spec.key} ({choice.spec.repo_id}) is not downloaded.",
+                    hint=f"Run `pytranscribe models download {choice.spec.key}` once, while online.",
+                ) from error
             raise
         self._batched = BatchedInferencePipeline(self._model) if choice.batch_size > 1 else None
 

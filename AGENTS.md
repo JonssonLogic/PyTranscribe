@@ -41,6 +41,9 @@ uv run pytranscribe doctor      # environment check
 - The Markdown output is a versioned contract (`pytranscribe-md/1`, see `writers/markdown.py` and
   `tests/unit/test_writers.py`). Do not change its structure without bumping `MARKDOWN_FORMAT`
   and updating SPEC.md 5.2 and `skill/reference/output-format.md`.
+- No network access while transcribing: models load from the local cache only, and only
+  `pytranscribe models download` may download (see `src/pytranscribe/offline.py`). Never add
+  downloads, update checks or telemetry to the transcription path.
 - Import `faster_whisper`, `ctranslate2`, `torch`, `pyannote` lazily (inside functions).
 - Keep at most one model loaded (`EngineManager`); the GPU has 4 GB.
 - Put tunable numbers in `config.py` (with a comment on their source), not inline.

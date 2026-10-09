@@ -18,7 +18,7 @@ import os
 import sys
 from typing import Any
 
-from pytranscribe import __version__
+from pytranscribe import __version__, offline
 from pytranscribe.cli.commands import all_commands
 from pytranscribe.cli.parser import ArgumentParser, HelpFormatter
 from pytranscribe.cli.receipts import emit, error_outcome
@@ -96,6 +96,7 @@ def main(argv: list[str] | None = None) -> int:
                 hint="Run `pytranscribe --help` to see the commands.",
             )
         name = command.name
+        offline.apply(allow_downloads=command.downloads)  # before any library is imported
         _configure_logging(quiet=bool(getattr(args, "quiet", False)))
         outcome = command.run(args)
     except PyTranscribeError as error:

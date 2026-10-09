@@ -18,9 +18,10 @@ _NAMES = "\n".join(
 )
 
 DESCRIPTION = f"""\
-List the models PyTranscribe uses, or download them ahead of time so later runs work offline.
-Without names, `download` fetches {", ".join(DEFAULT_DOWNLOADS)} (about 6 GB). Models are kept
-in the Hugging Face cache and are otherwise downloaded on first use.
+List the models PyTranscribe uses, or download them. This is the only command that uses the
+network: transcription reads models from the local cache only and never downloads.
+Without names, `download` fetches {", ".join(DEFAULT_DOWNLOADS)} (about 6 GB), kept in the
+Hugging Face cache.
 
 models:
 {_NAMES}"""
@@ -80,4 +81,5 @@ COMMAND = CommandSpec(
     epilog=EPILOG,
     add_arguments=add_arguments,
     run=run,
+    downloads=True,  # the only command that uses the network
 )

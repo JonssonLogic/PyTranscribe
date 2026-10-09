@@ -8,7 +8,6 @@ needs) live next to the model definitions in :mod:`pytranscribe.model_catalog`.
 
 from __future__ import annotations
 
-import os
 from dataclasses import dataclass
 
 #: Whisper-family models expect 16 kHz mono audio.
@@ -136,10 +135,3 @@ TRANSCRIPT_SUFFIX = ".transcript"
 
 #: Overrides the per-user app folder (jobs, work files, history). Used by the tests.
 ENV_HOME = "PYTRANSCRIBE_HOME"
-#: ``1`` forbids model downloads; missing models then fail with ``model_missing``.
-ENV_OFFLINE = "PYTRANSCRIBE_OFFLINE"
-
-
-def offline_mode() -> bool:
-    """Return True when model downloads are disabled via ``PYTRANSCRIBE_OFFLINE``."""
-    return os.environ.get(ENV_OFFLINE, "").strip().lower() in {"1", "true", "yes"}

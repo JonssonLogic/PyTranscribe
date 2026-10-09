@@ -60,16 +60,16 @@ def speakers_installed() -> tuple[bool, str | None]:
 def check_ready() -> None:
     """Fail fast, before a long transcription, if speaker labelling cannot work.
 
-    Cheap checks only (no PyTorch import): the packages are present, and the model is either
-    downloaded or downloadable with a Hugging Face token.
+    Cheap checks only (no PyTorch import): the packages are present and the model is
+    downloaded. Transcription never downloads it (see :mod:`pytranscribe.offline`).
 
     Raises:
-        EnvironmentProblem: ``speakers_not_installed`` or ``speakers_token_missing``.
+        EnvironmentProblem: ``speakers_not_installed`` or ``speakers_model_missing``.
     """
     import importlib.util
 
     from pytranscribe.model_catalog import CATALOG
-    from pytranscribe.model_store import hf_token, model_status
+    from pytranscribe.model_store import model_status
 
     if importlib.util.find_spec("pyannote") is None or importlib.util.find_spec("torch") is None:
         raise EnvironmentProblem(
@@ -77,16 +77,13 @@ def check_ready() -> None:
             "Speaker labels need the optional 'speakers' packages (pyannote.audio, torch).",
             hint=INSTALL_HINT,
         )
-    spec = CATALOG["speakers"]
-    if not model_status(spec).downloaded and hf_token() is None:
+    if not model_status(CATALOG["speakers"]).downloaded:
+        from pytranscribe.speakers.pyannote_backend import SETUP_HINT
+
         raise EnvironmentProblem(
-            "speakers_token_missing",
-            "The speaker-labelling model is not downloaded and no Hugging Face token is set.",
-            hint=(
-                f"One-time setup: accept the conditions at https://huggingface.co/{spec.repo_id}, "
-                "run `uvx --from huggingface-hub hf auth login` (or set HF_TOKEN), then "
-                "`pytranscribe models download speakers`."
-            ),
+            "speakers_model_missing",
+            "The speaker-labelling model is not downloaded.",
+            hint=SETUP_HINT,
         )
 
 

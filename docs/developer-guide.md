@@ -113,6 +113,7 @@ Pure logic (no I/O, no models) lives in small modules that are easy to test: `un
 | `skill.py` + `skill/` | The packaged Agent Skill and its installer. |
 | `transcript.py` | Data model: `Segment`, `Word`, `Paragraph`, `Transcript`, ... |
 | `request.py` | `TranscribeRequest`: validated options of one `transcribe` command. |
+| `offline.py` | Offline guarantee: Hugging Face offline mode and telemetry opt-outs, applied by the CLI. |
 | `config.py` | Tunable constants and defaults, with their sources. |
 | `errors.py` | Error classes with codes and hints; `ExitCode`. |
 | `paths.py` | App folders, transcript names, input discovery. |
@@ -161,6 +162,11 @@ Pure logic (no I/O, no models) lives in small modules that are easy to test: `un
   transcripts). Readers use `read_json`, which tolerates a file being replaced.
 - **One model at a time.** The target GPU has 4 GB. `EngineManager` unloads before loading;
   the pipeline unloads before measuring free memory (`_free_device`).
+- **No network while transcribing.** `cli.main` calls `offline.apply()` before any command runs:
+  Hugging Face offline mode for everything except `models download` (the only command with
+  `downloads=True`), and telemetry off for all (pyannote.audio 4 reports usage by default).
+  Load models with `local_files_only=True` or from a local folder; never add a download or
+  any other network call to the transcription path.
 - **Heavy imports are lazy.** `faster_whisper`, `ctranslate2`, `torch` and `pyannote` are
   imported inside functions, so `--help`, `status` and `probe` stay fast and the base install
   works without the speakers extra. `gpu.setup_cuda_dll_paths()` must run before `ctranslate2`

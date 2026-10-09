@@ -28,6 +28,8 @@ class CommandSpec:
         add_arguments: Adds the command's options to its parser.
         run: Executes the command.
         hidden: Leave out of ``--help`` (internal commands).
+        downloads: May use the network to download models. Every other command runs with
+            network access to model hubs disabled (see :mod:`pytranscribe.offline`).
     """
 
     name: str
@@ -37,6 +39,7 @@ class CommandSpec:
     add_arguments: Callable[[argparse.ArgumentParser], None]
     run: Callable[[argparse.Namespace], Outcome]
     hidden: bool = False
+    downloads: bool = False
 
 
 def all_commands() -> list[CommandSpec]:

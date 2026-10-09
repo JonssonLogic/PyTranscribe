@@ -2,7 +2,8 @@
 
 Each check reports ``ok``, ``warn`` (works, but slower or a feature is unavailable) or
 ``fail`` (transcription cannot work), with a hint on how to fix it. Only ffmpeg/ffprobe can
-fail: without a GPU the tool still runs on the CPU, and missing models download on first use.
+fail: without a GPU the tool still runs on the CPU. Missing models are a warning with the command
+that downloads them (transcription itself never downloads; see :mod:`pytranscribe.offline`).
 """
 
 from __future__ import annotations
@@ -50,7 +51,7 @@ def run_checks(*, deep: bool = False) -> list[Check]:
         _tool("ffprobe"),
     ]
     checks += _gpu()
-    checks += [_models(), _disk(), _speakers(), _skill()]
+    checks += [_models(), _offline(), _disk(), _speakers(), _skill()]
     if deep:
         checks.append(_gpu_inference())
     return checks
@@ -134,7 +135,7 @@ def _models() -> Check:
             WARN,
             f"Not downloaded yet: {', '.join(missing)}"
             + (f"; downloaded: {present}" if present else ""),
-            "Run `pytranscribe models download` (otherwise they download on first use).",
+            "Run `pytranscribe models download` once while online; transcription never downloads.",
         )
     return Check("models", OK, f"Downloaded: {present}")
 
@@ -178,19 +179,33 @@ def _speakers() -> Check:
     status = model_status(CATALOG["speakers"])
     if status.downloaded:
         return Check("speakers", OK, "Speaker labels ready (model downloaded, works offline).")
-    if hf_token() is None:
-        return Check(
-            "speakers",
-            WARN,
-            "Speaker labels: packages installed, but the model is not downloaded and no Hugging Face token is set.",
-            "Accept the conditions at https://huggingface.co/pyannote/speaker-diarization-community-1, "
-            "run `uvx --from huggingface-hub hf auth login`, then `pytranscribe models download speakers`.",
-        )
+    from pytranscribe.speakers.pyannote_backend import SETUP_HINT
+
+    token = "a Hugging Face login was found" if hf_token() else "no Hugging Face login yet"
     return Check(
         "speakers",
         WARN,
-        "Speaker labels: token found, model not downloaded yet.",
-        "Run `pytranscribe models download speakers` (needs accepted conditions on the model page).",
+        f"Speaker labels: packages installed, model not downloaded ({token}).",
+        SETUP_HINT,
+    )
+
+
+def _offline() -> Check:
+    """Report the offline guarantee (set up by the CLI before any command runs)."""
+    from pytranscribe import offline
+
+    if offline.network_disabled() and offline.telemetry_disabled():
+        return Check(
+            "offline",
+            OK,
+            "Transcription is offline: models are read from the local cache only and telemetry "
+            "(pyannote, Hugging Face) is off. Only `pytranscribe models download` uses the network.",
+        )
+    return Check(
+        "offline",
+        WARN,
+        "Offline settings are not active in this process.",
+        "Run PyTranscribe through the `pytranscribe` command, which applies them.",
     )
 
 

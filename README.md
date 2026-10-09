@@ -107,16 +107,26 @@ is free but gated:
 
 1. Create a free account at <https://huggingface.co> and accept the conditions on the model page.
 2. Create a *read* token at <https://huggingface.co/settings/tokens> and log in:
-   `uvx --from huggingface-hub hf auth login` (or set the `HF_TOKEN` environment variable).
-3. `pytranscribe models download speakers`. After this, speaker labels work offline.
+   `uvx --from huggingface-hub hf auth login`. This stores the token on this PC; it is only
+   used to download the model.
+3. `pytranscribe models download speakers` (about 30 MB). After this, speaker labels work
+   offline, and you can log out again (`uvx --from huggingface-hub hf auth logout`).
 
 Speaker labelling runs on the CPU and adds a few minutes per hour of audio.
 
 ## Offline use
 
-After `pytranscribe models download` (and `models download speakers`), no network is needed.
-Set `PYTRANSCRIBE_OFFLINE=1` to forbid downloads; a missing model then fails with
-`model_missing` instead of downloading.
+PyTranscribe never sends recordings or transcripts anywhere, and transcribing makes no network
+requests at all:
+
+- Every command except `pytranscribe models download` runs with Hugging Face's offline mode
+  forced on, so models are read from the local cache only. A missing model is an error
+  (`model_missing`) that names the download command; nothing is downloaded behind your back.
+- Telemetry is switched off for every command. This includes pyannote's usage reporting,
+  which is on by default in pyannote.audio 4.
+- `pytranscribe models download` is the only step that uses the internet. Run it once; after
+  that the tool works without a network connection. `pytranscribe doctor` reports the
+  offline state.
 
 ## Updating and uninstalling
 

@@ -355,6 +355,8 @@ Breaking changes bump the schema version. The schema is documented in the skill'
 - Extra `speakers`: `pyannote.audio` 4.x with CPU-only PyTorch.
 - Models download from Hugging Face on first use or with `models download`. After that everything works offline.
 
+*Implementation note:* stricter than planned. Transcription never downloads: every command except `models download` runs with Hugging Face offline mode forced on (`src/pytranscribe/offline.py`), so a missing model fails with `model_missing` and the download command. Telemetry is off for every command, including pyannote.audio 4's usage reporting to otel.pyannote.ai, which is on by default. The Hugging Face login for speaker labels is needed only by `models download speakers`.
+
 | Disk use | Size |
 |---|---|
 | Python environment with CUDA libraries | ~1.5–2 GB (to verify) |
