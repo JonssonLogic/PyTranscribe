@@ -1,0 +1,82 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "pytranscribe"
+version = "0.1.0"
+description = "Local, agent-first transcription of Swedish and English recordings into Markdown."
+readme = "README.md"
+requires-python = ">=3.12"
+keywords = ["transcription", "whisper", "kb-whisper", "swedish", "speech-to-text", "agents"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Environment :: Console",
+    "Topic :: Multimedia :: Sound/Audio :: Speech",
+]
+dependencies = [
+    # Transcription engine (CTranslate2 backend) with built-in Silero VAD.
+    "faster-whisper>=1.2.1",
+    "ctranslate2>=4.6,<5",
+    "numpy>=1.26",
+    "huggingface-hub>=0.30",
+    # Per-user app folders (jobs, work files) on every OS.
+    "platformdirs>=4.2",
+    # Free-VRAM queries through NVML, which is installed with the NVIDIA driver.
+    "nvidia-ml-py>=12.535",
+    # CUDA 12 runtime libraries for CTranslate2 (cuBLAS and cuDNN 9) as pip wheels,
+    # so no system-wide CUDA installation is needed.
+    "nvidia-cublas-cu12>=12.4,<13; sys_platform == 'win32' or sys_platform == 'linux'",
+    "nvidia-cudnn-cu12>=9.1,<10; sys_platform == 'win32' or sys_platform == 'linux'",
+]
+
+[project.optional-dependencies]
+# Speaker labels (`--speakers`). On Windows, PyPI's torch wheels are CPU-only, which is intended.
+speakers = ["pyannote.audio>=4.0.7,<5"]
+
+[project.scripts]
+pytranscribe = "pytranscribe.cli.main:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pyyaml>=6.0",  # only used by tests, to prove the Markdown front matter is valid YAML
+    "ruff>=0.8",
+    "mypy>=1.13",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/pytranscribe"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra -m \"not slow\""
+markers = [
+    "slow: needs downloaded models and real audio; run with `pytest -m slow`",
+]
+filterwarnings = [
+    "ignore::DeprecationWarning:pyannote.*",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests", "scripts"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+ignore = [
+    # Transcripts and messages legitimately contain Swedish letters, dashes and the ⚠ sign.
+    "RUF001", "RUF002", "RUF003",
+    # Line length is the formatter's job; it leaves long help texts and messages intact.
+    "E501",
+]
+
+[tool.mypy]
+python_version = "3.12"
+files = ["src"]
+ignore_missing_imports = true
+disallow_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true

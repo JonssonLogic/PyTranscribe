@@ -1,6 +1,6 @@
 # PyTranscribe — v1 specification
 
-**Status:** draft for review · 2026-10-09
+**Status:** approved 2026-10-09; implemented in v0.1.0 (deviations from the draft are marked *Implementation note*).
 **Readers:** the owner (to approve) and the coding agent that implements it.
 
 ## 1. Summary
@@ -67,7 +67,7 @@ Everything runs on this laptop. No audio or text leaves the machine.
 
 | Used for | Model | Download | Why |
 |---|---|---|---|
-| Swedish, default | `KBLab/kb-whisper-large` (revision `standard`) | 3.1 GB | Word error rate 5.4 / 4.1 / 5.2 on FLEURS / Common Voice / NST, vs 7.8 / 9.5 / 11.3 for OpenAI Whisper large-v3 |
+| Swedish, default | `KBLab/kb-whisper-large` (default branch = `standard` style) | 3.1 GB | Word error rate 5.4 / 4.1 / 5.2 on FLEURS / Common Voice / NST, vs 7.8 / 9.5 / 11.3 for OpenAI Whisper large-v3 |
 | Swedish, when GPU memory is short | `KBLab/kb-whisper-medium` | 1.5 GB | 6.6 / 5.4 / 5.8, still better than OpenAI's largest model |
 | Swedish, `--style strict` | `KBLab/kb-whisper-large` (revision `strict`) | 3.1 GB, on first use | Closest to verbatim |
 | English, and language detection | Whisper `large-v3-turbo` (faster-whisper alias for `mobiuslabsgmbh/faster-whisper-large-v3-turbo`) | 1.6 GB | Strong English, small and fast |
@@ -106,6 +106,8 @@ Target machine: NVIDIA RTX A2000 Laptop GPU (4 GB; about 1.3 GB was used by othe
 4. Out-of-memory error during a job → switch to the next smaller option and continue from the last checkpoint. The switch is recorded in the output.
 
 `--quality best` forces large, even on the CPU where it is slow. `--quality fast` uses medium with greedy decoding. English always uses turbo. Beam size, batch size and thresholds are fixed by the M1 benchmark (§8). Rough expectation until measured: a 90-minute lecture takes 15–30 minutes on the GPU.
+
+*Implementation note (measured, see docs/benchmarks.md):* KB-Whisper large needs 2.5 GB of free GPU memory (not 3 GB) and runs at 7x real time, so a 90-minute Swedish lecture takes about 13–15 minutes; English about 5. Sequential decoding stays the default; `--quality fast` became KB-Whisper medium with batched decoding (26x real time) when about 2.2 GB is free, else greedy decoding.
 
 ### 3.3 Pipeline per recording
 
@@ -176,7 +178,7 @@ The Markdown marks flagged paragraphs with ⚠ and the front matter gives a coun
 | Command | Purpose |
 |---|---|
 | `pytranscribe transcribe PATH…` | Transcribe files and/or folders. Blocks until done unless `--wait` is given |
-| `pytranscribe status [JOB] [--wait SECONDS]` | Progress or result of a job, or a list of recent jobs. Can wait for completion |
+| `pytranscribe status [JOB\|latest] [--wait SECONDS]` | Progress or result of a job (or the most recent one), or a list of recent jobs. Can wait for completion |
 | `pytranscribe probe PATH…` | Duration, audio streams, whether an up-to-date transcript exists, estimated processing time. Loads no models |
 | `pytranscribe doctor` | Checks ffmpeg, GPU libraries, free GPU memory, downloaded models, disk space and speaker-label setup |
 | `pytranscribe models list` / `download [NAME…]` | Show or pre-download models for offline use |
@@ -204,12 +206,18 @@ The Markdown marks flagged paragraphs with ⚠ and the front matter gives a coun
 **stdout:** exactly one UTF-8 JSON document per command, whatever the Windows console code page. It is a short receipt that points to the Markdown transcript, not the transcript itself. For `transcribe` and `status`:
 
 ```json
-{"ok": true, "job": "…", "state": "done|running|queued|failed",
- "progress": {"percent": 42, "eta_s": 540},
+{"ok": true, "command": "transcribe", "version": "0.1.0",
+ "job": "…", "state": "done|running|queued|failed|interrupted|cancelled",
+ "progress": {"percent": 42, "eta_s": 540, "stage": "transcribing"},
+ "summary": {"done": 1, "skipped": 0, "failed": 0},
  "results": [{"source": "…", "status": "done|skipped|failed",
               "markdown": "…", "json": "…", "language": "sv",
-              "duration_s": 5530, "flags": 2, "error": null}]}
+              "duration_s": 5530, "flags": 2, "model": "kb-large", "error": null, "warnings": []}],
+ "next": null, "log": "…", "error": null}
 ```
+
+*Implementation note:* `next` holds the exact command to run while a job is still going
+(`pytranscribe status JOB --wait 540`); `summary` counts the per-recording outcomes.
 
 **stderr:** human-readable progress (e.g. `[ 42%] 00:38:10 / 01:30:00 · ETA 9 min`) and warnings.
 
@@ -274,6 +282,7 @@ duration: "01:32:10"
 language: sv
 language_source: detected
 language_probability: 0.99
+language_uncertain: false
 model: KBLab/kb-whisper-large
 style: standard
 device: cuda
@@ -313,7 +322,7 @@ Breaking changes bump the schema version. The schema is documented in the skill'
 
 ## 6. Documentation for agents
 
-- **`skills/pytranscribe/SKILL.md`**, in the open Agent Skills format (`name` and `description` frontmatter). About 150 lines covering:
+- **`src/pytranscribe/skill/SKILL.md`** (*Implementation note:* shipped inside the package so the installed tool can always copy it), in the open Agent Skills format (`name` and `description` frontmatter). About 150 lines covering:
   - when to use the tool;
   - the two job patterns;
   - the options agents need;
@@ -322,7 +331,7 @@ Breaking changes bump the schema version. The schema is documented in the skill'
   - speaker labels;
   - what to do for each exit code.
 
-  Details (output schema, troubleshooting) go in `skills/pytranscribe/reference/` and are read only when needed.
+  Details (output schema, troubleshooting) go in `src/pytranscribe/skill/reference/` and are read only when needed.
 - **`pytranscribe install-skill`** copies the skill to:
   - `~/.claude/skills/pytranscribe/` (Claude Code);
   - `~/.codex/skills/pytranscribe/` (Codex);
