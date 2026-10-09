@@ -16,6 +16,39 @@ htmlcov/
 # Test audio is downloaded on demand and never committed (licensing, size)
 tests/data/cache/
 
+# Private recordings for local testing, and everything produced from them. Never committed.
+tests/data/private/
+
+# Safety net: recordings and transcripts never belong in the repository, wherever they are.
+# (Tests generate their audio in temporary folders. Use `git add -f` for a deliberate exception.)
+*.mp3
+*.m4a
+*.m4b
+*.aac
+*.wav
+*.flac
+*.ogg
+*.oga
+*.opus
+*.wma
+*.aif
+*.aiff
+*.amr
+*.mp4
+*.m4v
+*.mkv
+*.mov
+*.avi
+*.wmv
+*.webm
+*.mpg
+*.mpeg
+*.mts
+*.3gp
+*.flv
+*.transcript.md
+*.transcript.json
+
 # Benchmark scratch output
 scripts/out/
 
