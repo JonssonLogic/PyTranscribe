@@ -2,12 +2,21 @@
 
 from __future__ import annotations
 
+import shutil
+import subprocess
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from pytranscribe.errors import InputProblem
-from pytranscribe.media import choose_audio_stream, decode_audio, load_audio, parse_ffprobe, probe
+from pytranscribe.media import (
+    choose_audio_stream,
+    extract_audio,
+    load_audio,
+    parse_ffprobe,
+    probe,
+)
 from tests.conftest import requires_ffmpeg
 from tests.fakes import write_wav
 
@@ -68,20 +77,50 @@ def test_no_audio_stream() -> None:
 
 
 @requires_ffmpeg
-def test_probe_and_decode_a_real_file(tmp_path: Path) -> None:
+def test_extract_and_load_a_real_file(tmp_path: Path) -> None:
     source = write_wav(tmp_path / "tone.wav", 3.0, sample_rate=44_100)
     info = probe(source)
     assert info.duration_s == pytest.approx(3.0, abs=0.05)
     progress: list[float] = []
-    destination = tmp_path / "work" / "audio.f32"
-    samples = decode_audio(
-        source, choose_audio_stream(info), destination, info.duration_s, progress.append
-    )
-    assert samples == pytest.approx(48_000, abs=400)  # resampled to 16 kHz
+    destination = tmp_path / "work" / "audio.flac"
+    extract_audio(source, choose_audio_stream(info), destination, info.duration_s, progress.append)
+    assert destination.read_bytes()[:4] == b"fLaC"  # lossless FLAC
+    assert destination.stat().st_size < 48_000 * 4 / 3  # well below raw float32
+    assert not destination.with_name("audio.flac.partial").exists()
     audio = load_audio(destination)
-    assert len(audio) == samples
+    assert audio.dtype == np.float32 and audio.flags.writeable
+    assert len(audio) == pytest.approx(48_000, abs=400)  # resampled to 16 kHz
     assert 0.05 < float(abs(audio).max()) < 0.2  # the tone survived, scaled to [-1, 1]
-    assert not destination.with_name("audio.f32.partial").exists()
+
+
+@requires_ffmpeg
+def test_video_audio_track_is_extracted(tmp_path: Path) -> None:
+    video = tmp_path / "lecture.mp4"
+    subprocess.run(
+        [
+            shutil.which("ffmpeg") or "ffmpeg", "-v", "error", "-y",
+            "-f", "lavfi", "-i", "testsrc=duration=2:size=160x120:rate=10",
+            "-f", "lavfi", "-i", "sine=frequency=440:duration=2",
+            "-c:v", "mpeg4", "-c:a", "aac", "-shortest", str(video),
+        ],
+        check=True,
+    )  # fmt: skip
+    info = probe(video)
+    assert info.has_video and len(info.audio_streams) == 1
+    destination = tmp_path / "audio.flac"
+    extract_audio(video, choose_audio_stream(info), destination, info.duration_s)
+    audio = load_audio(destination)
+    assert len(audio) == pytest.approx(32_000, abs=1_600)  # 2 s of sound at 16 kHz
+    assert float(abs(audio).max()) > 0.1
+
+
+@requires_ffmpeg
+def test_load_audio_of_a_damaged_file(tmp_path: Path) -> None:
+    damaged = tmp_path / "audio.flac"
+    damaged.write_bytes(b"fLaC but not really")
+    with pytest.raises(InputProblem) as error:
+        load_audio(damaged)
+    assert error.value.code == "decode_failed"
 
 
 @requires_ffmpeg

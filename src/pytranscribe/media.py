@@ -1,9 +1,11 @@
-"""Reading recordings with ffmpeg: probing streams and decoding audio.
+"""Reading recordings with ffmpeg: probing streams, extracting and loading audio.
 
-ffprobe tells which streams a file has; ffmpeg decodes the chosen audio stream to raw
-16 kHz mono float32 samples, the input format of Whisper models. Both are external
-programs found on PATH (``doctor`` checks them). Decoded audio is written to the work
-folder, so a resumed job does not decode a long video again.
+ffprobe tells which streams a file has. ffmpeg then extracts the chosen audio stream (for a
+video, the picture is never decoded) into the work folder as **lossless FLAC, 16 kHz mono,
+16 bit**: exactly the samples Whisper models take, at about 60 MB per hour of speech, a quarter
+of raw float32. Lossy formats (MP3, Opus) are avoided because they can cost accuracy. The file
+lets a resumed job skip re-reading a long video, and is deleted with the work folder once the
+transcript is written. Both programs are found on PATH (``doctor`` checks them).
 """
 
 from __future__ import annotations
@@ -140,25 +142,23 @@ def choose_audio_stream(info: MediaInfo) -> AudioStream:
     return defaults[0] if defaults else info.audio_streams[0]
 
 
-def decode_audio(
+def extract_audio(
     path: Path,
     stream: AudioStream,
     destination: Path,
     duration_s: float,
     on_progress: Callable[[float], None] | None = None,
-) -> int:
-    """Decode one audio stream to raw 16 kHz mono float32 samples in ``destination``.
+) -> None:
+    """Extract one audio stream as lossless 16 kHz mono 16-bit FLAC in ``destination``.
 
     Args:
-        path: The recording.
-        stream: Stream to decode (see :func:`choose_audio_stream`).
+        path: The recording (audio or video).
+        stream: Stream to extract (see :func:`choose_audio_stream`). Only this stream is
+            decoded; video streams are skipped.
         destination: Output file; written via a temporary name, so it is either complete
             or absent.
         duration_s: Expected duration, for progress reporting.
-        on_progress: Called with the number of seconds decoded so far.
-
-    Returns:
-        Number of samples written.
+        on_progress: Called with the number of seconds extracted so far.
 
     Raises:
         InputProblem: ffmpeg failed to decode the stream.
@@ -168,7 +168,8 @@ def decode_audio(
     command = [
         tool_path("ffmpeg"), "-nostdin", "-hide_banner", "-v", "error", "-y",
         "-i", str(path), "-map", f"0:{stream.index}",
-        "-ac", "1", "-ar", str(config.SAMPLE_RATE), "-acodec", "pcm_f32le", "-f", "f32le",
+        "-ac", "1", "-ar", str(config.SAMPLE_RATE), "-sample_fmt", "s16",
+        "-c:a", "flac", "-f", "flac",
         "-progress", "pipe:1", "-nostats", str(partial),
     ]  # fmt: skip
     process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -192,12 +193,27 @@ def decode_audio(
             hint="Check that the file plays in a media player; it may be damaged or incomplete.",
         )
     os.replace(partial, destination)
-    return destination.stat().st_size // 4
 
 
 def load_audio(path: Path) -> np.ndarray:
-    """Load decoded samples into memory (about 230 MB per hour of audio)."""
-    return np.fromfile(path, dtype=np.float32)
+    """Decode extracted audio into float32 samples in [-1, 1] (about 230 MB of RAM per hour).
+
+    Raises:
+        InputProblem: The file cannot be decoded (e.g. a damaged work file).
+    """
+    command = [
+        tool_path("ffmpeg"), "-nostdin", "-hide_banner", "-v", "error", "-i", str(path),
+        "-ac", "1", "-ar", str(config.SAMPLE_RATE), "-f", "f32le", "-acodec", "pcm_f32le", "-",
+    ]  # fmt: skip
+    result = subprocess.run(command, capture_output=True, check=False)
+    if result.returncode != 0:
+        raise InputProblem(
+            "decode_failed",
+            f"ffmpeg could not read the extracted audio {path}: {_last_line(result.stderr)}",
+            hint="Run the command again; the work files are recreated if needed.",
+        )
+    # A writable copy: some libraries (PyTorch) warn about read-only buffers.
+    return np.frombuffer(result.stdout, dtype=np.float32).copy()
 
 
 def _last_line(data: bytes) -> str:

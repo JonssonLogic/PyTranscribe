@@ -113,6 +113,10 @@ Target machine: NVIDIA RTX A2000 Laptop GPU (4 GB; about 1.3 GB was used by othe
 
 1. **Probe** with ffprobe: duration and audio streams. No audio means an input error.
 2. **Decode** the default audio stream to 16 kHz mono with ffmpeg.
+   *Implementation note:* only the audio stream is decoded (a video's picture never is). It is stored
+   in the work folder as lossless FLAC, 16 kHz mono, 16 bit: about 67 MB per hour of speech instead of
+   230 MB as raw float32. 16 bit is also the input format of OpenAI's reference Whisper code. The file
+   is deleted with the work folder once the transcript is written.
 3. **Find speech** with Silero VAD.
 4. **Detect the language** (§3.4), unless `--language` is given.
 5. **Transcribe** in work units of about 10 minutes, cut at pauses. Each finished unit goes into a checkpoint, so an interrupted job resumes where it stopped. Settings:

@@ -2,7 +2,7 @@
 
 Each recording + options combination gets a folder below ``<app home>/work``, holding:
 
-* ``audio.f32``: the decoded audio (16 kHz mono float32),
+* ``audio.flac``: the extracted audio (lossless, 16 kHz mono; see :mod:`pytranscribe.media`),
 * ``speech.json``, ``language.json``, ``plan.json``: results of the cheap early steps,
 * ``checkpoint.jsonl``: one line per finished work unit,
 * ``speakers.json``: speaker turns, when speaker labels were requested.
@@ -37,7 +37,7 @@ class WorkDir:
 
     @property
     def audio_path(self) -> Path:
-        return self.path / "audio.f32"
+        return self.path / "audio.flac"
 
     def load_json(self, name: str) -> Any | None:
         """Load ``<name>.json`` if it exists and is readable, else None."""

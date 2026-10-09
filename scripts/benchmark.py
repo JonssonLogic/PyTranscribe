@@ -163,8 +163,8 @@ def main() -> int:
     info = media.probe(args.recording)
     work = Path(__file__).parent / "out"
     work.mkdir(exist_ok=True)
-    decoded = work / "benchmark-audio.f32"
-    media.decode_audio(args.recording, media.choose_audio_stream(info), decoded, info.duration_s)
+    decoded = work / "benchmark-audio.flac"
+    media.extract_audio(args.recording, media.choose_audio_stream(info), decoded, info.duration_s)
     audio = media.load_audio(decoded)[: int(args.minutes * 60 * config.SAMPLE_RATE)]
     seconds = len(audio) / config.SAMPLE_RATE
     gpu = query_gpu()

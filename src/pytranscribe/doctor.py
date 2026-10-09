@@ -160,7 +160,7 @@ def _disk() -> Check:
             "disk",
             WARN,
             "; ".join(parts),
-            "Free up disk space; models need about 6 GB and work files ~230 MB per hour of audio.",
+            "Free up disk space; models need about 6 GB and work files ~60 MB per hour of audio.",
         )
     return Check("disk", OK, "; ".join(parts))
 

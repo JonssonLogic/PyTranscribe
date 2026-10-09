@@ -55,7 +55,7 @@ effect immediately for agents too. Only dependency changes need a reinstall
                         │ for each recording
                         ▼
             ┌──────────────── pipeline.py ────────────────┐
-            │ probe → skip? → decode → VAD → language →   │
+            │ probe → skip? → extract → VAD → language →  │
             │ model choice → work units (checkpointed) →  │
             │ speakers → quality → paragraphs → write     │
             └─┬──────┬──────┬───────┬────────┬───────┬────┘
@@ -88,7 +88,7 @@ Pure logic (no I/O, no models) lives in small modules that are easy to test: `un
 | `jobs/queue.py` | First-come-first-served GPU lock (`runner.lock`). |
 | `jobs/runner.py` | `run_job` (foreground and worker), `start_background`, `wait_for_job`, heartbeat thread. |
 | `pipeline.py` | The steps for one recording; GPU fallbacks; `FileResult`; `PipelineServices`. |
-| `media.py` | ffprobe parsing, choosing the audio stream, ffmpeg decoding to 16 kHz float32. |
+| `media.py` | ffprobe parsing, choosing the audio stream, extracting it as lossless FLAC (16 kHz mono), loading it as float32. |
 | `vad.py` | Speech regions with Silero VAD (via faster-whisper). |
 | `language.py` | Window selection, sv/en restriction and averaging, `detect_language`. |
 | `units.py` | Cutting a recording into ~10-minute work units at pauses. |
@@ -131,7 +131,7 @@ Pure logic (no I/O, no models) lives in small modules that are easy to test: `un
 3. `Pipeline.process` (one `_RecordingRun`):
    1. `media.probe` + `choose_audio_stream`; `load_glossary`; fingerprints.
    2. `inspect_existing`: up to date → `skipped`; edited Markdown → `transcript_edited` error.
-   3. `WorkDir` (keyed by fingerprints): decoded audio, `speech.json`, `language.json`,
+   3. `WorkDir` (keyed by fingerprints): extracted audio (`audio.flac`), `speech.json`, `language.json`,
       `plan.json`, `checkpoint.jsonl`, `hotwords.json`, `speakers.json`. Every step first looks
       for its cached result, which is how an interrupted run resumes.
    4. `detect_speech` → `detect_language` (Whisper turbo) → `choose_model`.

@@ -4,7 +4,8 @@
 
 1. Probe the file with ffprobe and pick the audio stream.
 2. Skip it if an up-to-date transcript exists; refuse to overwrite an edited one.
-3. Decode the audio to 16 kHz mono (kept in the work folder for resuming).
+3. Extract the audio track as lossless 16 kHz mono FLAC (kept in the work folder for
+   resuming; a video's picture is never decoded).
 4. Find speech (voice activity detection).
 5. Decide the language from windows spread over the recording, unless ``--language``
    was given.
@@ -114,7 +115,7 @@ class PipelineServices:
 
     engines: EngineManager = field(default_factory=EngineManager)
     probe: Callable[[Path], media.MediaInfo] = media.probe
-    decode: Callable[..., int] = media.decode_audio
+    extract_audio: Callable[..., None] = media.extract_audio
     find_speech: Callable[[np.ndarray], list[SpeechRegion]] = detect_speech
     device_info: Callable[[], DeviceInfo] = gpu.device_info
     diarizer_factory: Callable[[], Diarizer] = create_diarizer
@@ -314,8 +315,8 @@ class _RecordingRun:
 
     def _audio(self, work: WorkDir, info: media.MediaInfo, stream: media.AudioStream) -> np.ndarray:
         if not work.audio_path.exists():
-            self.reporter.stage("decoding audio")
-            self.services.decode(self.item.path, stream, work.audio_path, info.duration_s)
+            self.reporter.stage("extracting audio")
+            self.services.extract_audio(self.item.path, stream, work.audio_path, info.duration_s)
         else:
             self.resumed = True
         return media.load_audio(work.audio_path)
