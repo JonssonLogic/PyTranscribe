@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Virtual environments and tool caches
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Test audio is downloaded on demand and never committed (licensing, size)
+tests/data/cache/
+
+# Benchmark scratch output
+scripts/out/
+
+# Editors and OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
