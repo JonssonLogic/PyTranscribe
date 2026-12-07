@@ -29,7 +29,8 @@ The design is described in [SPEC.md](SPEC.md); the code in the
 ## Installation
 
 ```powershell
-cd C:\Users\CV\MyCodeProjects\PyTranscribe
+git clone https://github.com/JonssonLogic/PyTranscribe.git
+cd PyTranscribe
 uv tool install --editable ".[speakers]"   # puts `pytranscribe` on PATH for every terminal and agent
 pytranscribe doctor                        # checks ffmpeg, GPU, CUDA libraries, models
 pytranscribe models download               # KB-Whisper large + medium, Whisper turbo (~6 GB, once)
@@ -168,6 +169,9 @@ App data (job logs, resumable work files) lives in `%LOCALAPPDATA%\pytranscribe`
 
 The transcription engine is [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (MIT)
 on [CTranslate2](https://github.com/OpenNMT/CTranslate2) (MIT).
+
+PyTranscribe itself is released under the [MIT licence](LICENSE). The models are not part of
+this repository; they are downloaded from Hugging Face under their own licences (table above).
 
 ## Development
 

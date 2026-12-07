@@ -7,6 +7,8 @@ name = "pytranscribe"
 version = "0.1.0"
 description = "Local, agent-first transcription of Swedish and English recordings into Markdown."
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 keywords = ["transcription", "whisper", "kb-whisper", "swedish", "speech-to-text", "agents"]
 classifiers = [
